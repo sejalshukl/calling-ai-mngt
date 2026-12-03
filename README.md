@@ -1,58 +1,142 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Call Force AI
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Call Force AI is a call-campaign management application with a Laravel API and a React admin panel. It includes organization and agent management, campaign contact imports, role-based access, wallet and payment tracking, and finance/audit views.
 
-## About Laravel
+> **Calling is simulated.** Outbound campaign jobs use `FakeDialerService`; they do not place real phone calls or connect to an AI voice/telephony provider. Stripe is the only implemented external payment integration.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Admin sign-in using Laravel Sanctum bearer tokens, with Super Admin, Finance, and Support roles and permission checks.
+- Dashboard summaries, organization management, and AI-agent configuration.
+- Campaign creation and CSV contact imports, campaign controls, and queued call processing. Imports validate E.164 phone numbers and report invalid, duplicate, and conflicting contacts.
+- Simulated call outcomes and call transaction records for development and testing.
+- Package purchases, organization wallets, payment history, Stripe Checkout, and signature-verified, idempotent Stripe webhooks.
+- Finance summaries and exports, plus audit logs for administrative activity.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Technology
 
-## Learning Laravel
+- **Backend:** PHP 8.3+, Laravel 13, Sanctum, PHPUnit
+- **Frontend:** React 19, TypeScript, Vite 6
+- **Database:** MySQL by default; tests use in-memory SQLite
+- **Background work:** Laravel database queue
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Requirements
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.3+ and Composer
+- Node.js 20+ and npm
+- MySQL 8+ (or another database supported by Laravel)
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+The PHP installation must include the extensions required by Laravel and the `bcmath` extension used for campaign/payment calculations.
 
-## Agentic Development
+## Local setup
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+1. Clone the repository and install backend dependencies:
+
+   ```bash
+   git clone https://github.com/sejalshukl/calling-ai-mngt.git
+   cd calling-ai-mngt/backend
+   composer install
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+2. Create a local MySQL database (the default name is `call_force_ai`) and set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `backend/.env`. The credential reference below explains which values are required and which are optional.
+
+3. Run migrations and seed development data:
+
+   ```bash
+   php artisan migrate --seed
+   ```
+
+4. Start the API and queue worker in separate terminals from `backend/`:
+
+   ```bash
+   php artisan serve
+   ```
+
+   ```bash
+   php artisan queue:work
+   ```
+
+5. In another terminal opened at the repository root, install and start the admin frontend:
+
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+   Open the Vite admin app at `http://localhost:5173/admin/`. Its development proxy forwards `/api` requests to `http://127.0.0.1:8000`. The API health check is at `http://127.0.0.1:8000/api/v1/health`.
+
+### Seeded development accounts
+
+The seeder creates these development-only accounts, each with the password `Password123!`:
+
+| Role | Email |
+| --- | --- |
+| Super Admin | `admin@callforce.ai` |
+| Finance | `finance@callforce.ai` |
+| Support | `support@callforce.ai` |
+
+Change or remove these accounts and passwords before deploying anywhere accessible by other users. Do not use the seeded password outside local development.
+
+## Credentials and environment
+
+Backend settings live in `backend/.env`, created from `.env.example`. Never commit `.env` or paste secret values into source control. Use your deployment platform's secret manager in hosted environments.
+
+| Variable(s) | Required? | Setup |
+| --- | --- | --- |
+| `APP_KEY` | Yes | Generate locally with `php artisan key:generate`. Use a unique key for each environment and keep it private; do not generate or replace it casually after encrypted data exists. |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Yes for the default local setup | Set these to the database driver and credentials for your local or hosted database. The example defaults to MySQL. |
+| `STRIPE_KEY` | Only for Stripe | Set to the Stripe publishable key (`pk_test_...` for testing). |
+| `STRIPE_SECRET` | Only for Stripe | Set to the Stripe secret key (`sk_test_...` for testing). Treat it as a secret. |
+| `STRIPE_WEBHOOK_SECRET` | Only for Stripe webhooks | Set to the signing secret for the webhook endpoint configured as `https://<your-host>/api/v1/webhooks/stripe` (use your local tunnel URL when testing webhooks locally). |
+| `APP_URL`, `FRONTEND_URL` | Set per environment | These are application URLs, not credentials. Configure them to match the backend and frontend origins you deploy. |
+| `VITE_API_BASE_URL` | Optional | Set this in the frontend build environment only when the API is not served at the frontend origin. It is a URL, not a credential; by default the app uses `/api/v1`. |
+| `REDIS_PASSWORD` | Optional | Only needed if you configure Redis and its server requires authentication. The current example uses the database for queues and cache. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Optional | Only needed when configuring an authenticated mail provider. The example uses Laravel's log mailer. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` | Optional | Only needed if you configure AWS services/storage. AWS credentials are not required by the current application features. |
+
+Stripe can be configured through these environment variables. The admin payment-gateway settings can also store Stripe keys in the database; the secret and webhook keys are encrypted by Laravel and hidden from API serialization. Use test-mode keys for development and production keys only in a secured production environment.
+
+The repository does not currently define credentials for a real AI, SIP, or phone provider because calls are simulated.
+
+## Build and test
+
+Run backend tests from `backend/`:
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Build and type-check the frontend from `frontend/`:
 
-## Contributing
+```bash
+npm ci
+npm run build
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+The frontend build is written to `backend/public/admin`, where Laravel serves the compiled admin application. The GitHub Actions workflow runs the backend test suite and frontend build on pushes and pull requests.
 
-## Code of Conduct
+## Project workflow
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+1. Configure the environment and database, then run migrations and seeders.
+2. Sign in as an admin. Manage organizations, agents, packages, roles, and payment settings according to the signed-in role's permissions.
+3. Create a campaign, select its agent and outbound number, and import contacts from a CSV containing a `phone_number` column (optional columns include `name` and `company`). Review the import report before starting the campaign.
+4. Start the campaign and run the queue worker. Jobs record simulated outcomes and call transactions; no actual calls are placed.
+5. Review campaign progress, wallet/payment records, finance summaries, exports, and audit logs in the admin panel.
+6. For package checkout, configure Stripe test credentials and a webhook endpoint. Stripe webhook signatures are verified before events are processed.
 
-## Security Vulnerabilities
+## API
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+API routes are versioned under `/api/v1`. The unauthenticated endpoints are:
 
-## License
+- `GET /api/v1/health`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/webhooks/stripe` (requires a valid Stripe signature)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Admin API routes require a Sanctum bearer token and the relevant role permission. See `backend/routes/api.php` for the complete route and permission map.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs the Laravel test suite with SQLite and checks/builds the frontend. The workflow does not need application or Stripe credentials.
