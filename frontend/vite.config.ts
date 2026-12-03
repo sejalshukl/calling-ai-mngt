@@ -2,11 +2,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const isVercel = Boolean(process.env.VERCEL);
+
 export default defineConfig({
-  base: '/admin/',
+  base: isVercel ? '/' : '/admin/',
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: '../backend/public/admin',
+    outDir: isVercel ? 'dist' : '../backend/public/admin',
     emptyOutDir: true,
   },
   server: {
